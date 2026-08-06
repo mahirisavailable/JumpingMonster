@@ -1,7 +1,6 @@
 #include "raylib.h"
 #include "raymath.h"
-#include <stdio.h>
-
+//testing change
 #define win_width 1000
 #define win_height 800
 #define base 200
