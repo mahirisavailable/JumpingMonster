@@ -7,7 +7,8 @@
 #define speed 400
 #define gravity 1750
 #define jump 800
-#define sp_height 150
+#define sph 150
+int sp_height = sph;
 
 int main(void)
 {
@@ -17,23 +18,28 @@ int main(void)
     // Loaing Textures
     Texture background = LoadTexture("assets/bg/orig.png");
     Texture ground = LoadTexture("assets/ground.png");
-    Texture spike[4];
-    spike[0] = LoadTexture("assets/spike/spike A.png");
-    spike[1] = LoadTexture("assets/spike/spike B.png");
-    spike[2] = LoadTexture("assets/spike/spike C.png");
-    spike[3] = LoadTexture("assets/spike/spike D.png");
     Texture monster[42];
     for (int i = 0; i < 42; i++)
         monster[i] = LoadTexture(TextFormat("assets/monster/og_%03d.png", i));
     Texture lava[45];
     for (int i = 10001; i <= 10045; i++)
         lava[i - 10001] = LoadTexture(TextFormat("assets/lava/%d.png", i));
+    Texture spike[4];
+    for (int i = 0; i < 4; i++)
+        spike[i] = LoadTexture(TextFormat("assets/spike/spike %c.png", 'A'+i));
+    Texture crow[4];
+    for (int i = 0; i < 4; i++)
+        crow[i] = LoadTexture(TextFormat("assets/crow/crow_%d.png", i));
+    Texture button[8];
+    for (int i = 1; i <= 8; i++)
+        button[i - 1] = LoadTexture(TextFormat("assets/buttons/button%d.png", i));
 
     // Variables
     bool menu = true;
 restart:
     const Vector2 origin = {0, 0};
     Vector2 lava_pos = {-100, win_height - base};
+    Vector2 crow_pos = {-100, win_height - base - 275};
     Vector2 obs_pos = {-100, win_height - base - 100};
     Vector2 spike_pos[4];
     for (int i = 0; i < 4; i++)
@@ -65,11 +71,19 @@ restart:
         // Menu
         if (menu)
         {
-            if (IsKeyPressed(KEY_SPACE))
-                menu = false;
             DrawTexturePro(background, (Rectangle){0, 0, background.width, background.height}, (Rectangle){0, 0, win_width, win_height}, origin, 0, WHITE);
             DrawText("Jumping Monster", win_width / 2 - 340, win_height / 2 - 150, 80, (Color){250, 125, 0, 255});
-            DrawText("Press 'space' to start", win_width / 2 - 150, win_height / 2, 25, BLACK);
+
+            Rectangle play = {win_width / 2 - 125, win_height / 2, 250, 100};
+            if (CheckCollisionPointRec(GetMousePosition(), play))
+            {
+                DrawTexturePro(button[7], (Rectangle){0, 0, button[7].width, button[7].height}, play, origin, 0, WHITE);
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                menu = false;
+            }
+            else
+                DrawTexturePro(button[6], (Rectangle){0, 0, button[6].width, button[6].height}, play, origin, 0, WHITE);
+
             lasttime = ct;
             EndDrawing();
             continue;
@@ -104,10 +118,17 @@ restart:
         DrawTexturePro(background, (Rectangle){0, 0, background.width, background.height}, (Rectangle){background_pos.x - win_width, background_pos.y, win_width, win_height - base}, origin, 0, WHITE);
         DrawTexturePro(ground, (Rectangle){0, 0, background.width, background.height}, (Rectangle){background_pos.x, win_height - base, win_width, base}, origin, 0, WHITE);
         DrawTexturePro(ground, (Rectangle){0, 0, background.width, background.height}, (Rectangle){background_pos.x - win_width, win_height - base, win_width, base}, origin, 0, WHITE);
-        // DrawRectangle(0, win_height - base - 5, win_width, 10, DARKGREEN);
 
         // Spawning Lava & Obstacle
-        if (!countdown && isalive && (ct - lastobs) > 1.5 && random > 12)
+        if (!countdown && isalive && (ct - lastobs) > 1.5 && random == 17)
+        {
+            if (crow_pos.x <= -100)
+            {
+                crow_pos.x = win_width + 20;
+                lastobs = ct;
+            }
+        } 
+        else if (!countdown && isalive && (ct - lastobs) > 1.5 && random > 11)
         {
             if (lava_pos.x <= -100)
             {
@@ -127,7 +148,12 @@ restart:
         // Lava
         if (!countdown && isalive)
             lava_pos = Vector2Add(lava_pos, Vector2Scale(background_speed, dt));
-        DrawTexturePro(lava[(int)(ct * speed / 20) % 45], (Rectangle){0, 0, lava[0].width, lava[0].height}, (Rectangle){lava_pos.x, lava_pos.y, 100, 100}, origin, 0, WHITE);
+        DrawTexturePro(lava[(int)(ct * speed / 40) % 45], (Rectangle){0, 0, lava[0].width, lava[0].height}, (Rectangle){lava_pos.x, lava_pos.y, 100, 100}, origin, 0, WHITE);
+
+        // Crow
+        if (!countdown && isalive)
+            crow_pos = Vector2Add(crow_pos, Vector2Scale(background_speed, dt));
+        DrawTexturePro(crow[(int)(ct * speed / 20) % 4], (Rectangle){0, 0, -crow[0].width, crow[0].height}, (Rectangle){crow_pos.x, crow_pos.y, 100, 200}, origin, 0, WHITE);
 
         // Spike
         if (!countdown && isalive)
@@ -147,12 +173,23 @@ restart:
             sprite_pos.y = win_height - base - sp_height;
         if (fallinlava && sprite_pos.y > win_height - base - sp_height + 100)
             sprite_pos.y = win_height - base - sp_height + 100;
-
+        
+        // Crouch
+        if (!countdown && isalive && sprite_pos.y == win_height - base - sp_height)
+        if (IsKeyDown(KEY_DOWN)){
+            sp_height = sph*2/3;
+            sprite_pos.y = win_height - base - sp_height;
+        }
+        else {
+            sp_height = sph;
+            sprite_pos.y = win_height - base - sp_height;
+        }
+        
         // Main Character / Sprite
         if (countdown || sprite_pos.y != win_height - base - sp_height)
             DrawTexturePro(monster[25], (Rectangle){0, 0, -monster[0].width, monster[0].height}, (Rectangle){sprite_pos.x, sprite_pos.y, 100, sp_height}, origin, 0, WHITE);
         else if (isalive)
-            DrawTexturePro(monster[(int)(ct * speed / 2) % 42], (Rectangle){0, 0, -monster[0].width, monster[0].height}, (Rectangle){sprite_pos.x, sprite_pos.y, 100, sp_height}, origin, 0, WHITE);
+            DrawTexturePro(monster[(int)(ct * speed / 5) % 42], (Rectangle){0, 0, -monster[0].width, monster[0].height}, (Rectangle){sprite_pos.x, sprite_pos.y, 100, sp_height}, origin, 0, WHITE);
         else
             DrawTexturePro(monster[25], (Rectangle){0, 0, -monster[0].width, monster[0].height}, (Rectangle){sprite_pos.x, sprite_pos.y, 100, sp_height}, origin, 0, (Color){235, 70, 50, 255});
 
@@ -164,18 +201,52 @@ restart:
         if (!countdown && isalive)
             point += dt * 60;
         DrawText(TextFormat("Score: %d", point), win_width - 200, 50, 25, BLACK);
+
+        // Game Over Screen
         if (!isalive)
         {
             DrawRectanglePro((Rectangle){0, 0, win_width, win_height}, origin, 0, (Color){255, 0, 0, 100});
-            DrawText("Game Over!!!", win_width / 2 - 300, win_height / 2 - 150, 100, RED);
-            DrawText(TextFormat("Your Score: %d", point), win_width / 2 - 225, win_height / 2, 50, BLACK);
-            DrawText(TextFormat("Press 'esc' to exit", point), win_width - 200, win_height - 30, 20, (Color){0, 0, 0, 150});
-            DrawText(TextFormat("Press 'r' to restart", point), 10, win_height - 30, 20, (Color){0, 0, 0, 150});
-            if (IsKeyPressed(KEY_R))
+            DrawText("Game Over!!!", win_width / 2 - 300, win_height / 2 - 200, 100, RED);
+            DrawText(TextFormat("Your Score: %d", point), win_width / 2 - 225, win_height / 2 - 50, 50, BLACK);
+
+            Rectangle play_again = {win_width / 2 - 200, win_height / 2 + 100, 80, 80};
+            if (CheckCollisionPointRec(GetMousePosition(), play_again))
             {
-                lasttime = ct;
-                goto restart;
+                DrawTexturePro(button[1], (Rectangle){0, 0, button[1].width, button[1].height}, play_again, origin, 0, WHITE);
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                {
+                    lasttime = ct;
+                    goto restart;
+                }
             }
+            else
+                DrawTexturePro(button[0], (Rectangle){0, 0, button[0].width, button[0].height}, play_again, origin, 0, WHITE);
+
+            Rectangle go_home = {win_width / 2 - 40, win_height / 2 + 100, 80, 80};
+            if (CheckCollisionPointRec(GetMousePosition(), go_home))
+            {
+                DrawTexturePro(button[3], (Rectangle){0, 0, button[3].width, button[3].height}, go_home, origin, 0, WHITE);
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                {
+                    menu = true;
+                    goto restart;
+                }
+            }
+            else
+                DrawTexturePro(button[2], (Rectangle){0, 0, button[2].width, button[2].height}, go_home, origin, 0, WHITE);
+
+            Rectangle exit = {win_width / 2 + 120, win_height / 2 + 100, 80, 80};
+            if (CheckCollisionPointRec(GetMousePosition(), exit))
+            {
+                DrawTexturePro(button[5], (Rectangle){0, 0, button[5].width, button[5].height}, exit, origin, 0, WHITE);
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                {
+                    EndDrawing();
+                    break;
+                }
+            }
+            else
+                DrawTexturePro(button[4], (Rectangle){0, 0, button[4].width, button[4].height}, exit, origin, 0, WHITE);
         }
 
         // Countdown
@@ -189,9 +260,7 @@ restart:
             lastobs = ct;
         }
         else
-        {
             countdown = false;
-        }
 
         EndDrawing();
     }
@@ -205,6 +274,10 @@ restart:
         UnloadTexture(lava[i]);
     for (int i = 0; i < 4; i++)
         UnloadTexture(spike[i]);
+    for (int i = 0; i < 4; i++)
+        UnloadTexture(crow[i]);
+    for (int i = 0; i < 8; i++)
+        UnloadTexture(button[i]);
 
     CloseWindow();
 
